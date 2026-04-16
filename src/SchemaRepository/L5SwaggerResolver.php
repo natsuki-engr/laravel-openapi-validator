@@ -32,10 +32,13 @@ class L5SwaggerResolver implements ResolverInterface
         $name = $options['documentation'];
         $path = $this->repository->get('l5-swagger.defaults.paths.docs');
         $file = $this->repository->get("l5-swagger.documentations.{$name}.paths.docs_json");
+        $fullPath = $path.'/'.$file;
 
-        $generator = $this->generatorFactory->make($name);
-        $generator->generateDocs();
+        if (!$this->filesystem->exists($fullPath)) {
+            $generator = $this->generatorFactory->make($name);
+            $generator->generateDocs();
+        }
 
-        return $this->filesystem->sharedGet($path.'/'.$file);
+        return $this->filesystem->sharedGet($fullPath);
     }
 }

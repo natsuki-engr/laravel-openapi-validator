@@ -64,6 +64,36 @@ class L5SwaggerResolverTest extends TestCase
         $this->assertIsArray($spec['paths']['/']['get']['responses']['200']);
         $this->assertIsArray($spec['components']['schemas']['L5SwaggerResolverTestUser']);
     }
+
+    public function testSkipsGenerateDocsWhenFileAlreadyExists(): void
+    {
+        $path = config('l5-swagger.defaults.paths.docs');
+        $file = config('l5-swagger.documentations.default.paths.docs_json');
+        $fullPath = $path.'/'.$file;
+
+        // First call generates the file
+        $this->l5SwaggerResolver->getJson([
+            'documentation' => 'default',
+        ]);
+
+        $this->assertFileExists($fullPath);
+        $originalContent = file_get_contents($fullPath);
+
+        // Modify the file to detect if generateDocs() overwrites it
+        file_put_contents($fullPath, $originalContent);
+        $mtime = filemtime($fullPath);
+
+        // Ensure filesystem timestamp granularity can detect a change
+        sleep(1);
+
+        // Second call should NOT regenerate
+        $json = $this->l5SwaggerResolver->getJson([
+            'documentation' => 'default',
+        ]);
+
+        $this->assertSame($mtime, filemtime($fullPath), 'generateDocs() should not be called when the file already exists');
+        $this->assertNotNull(json_decode($json, true));
+    }
 }
 
 #[Info(
