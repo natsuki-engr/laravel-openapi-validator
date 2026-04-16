@@ -64,6 +64,19 @@ class L5SwaggerResolverTest extends TestCase
         $this->assertIsArray($spec['paths']['/']['get']['responses']['200']);
         $this->assertIsArray($spec['components']['schemas']['L5SwaggerResolverTestUser']);
     }
+
+    public function testDoesNotWriteFile(): void
+    {
+        $path = config('l5-swagger.defaults.paths.docs');
+        $file = config('l5-swagger.documentations.default.paths.docs_json');
+        $fullPath = $path.'/'.$file;
+
+        $this->l5SwaggerResolver->getJson([
+            'documentation' => 'default',
+        ]);
+
+        $this->assertFileDoesNotExist($fullPath);
+    }
 }
 
 #[Info(

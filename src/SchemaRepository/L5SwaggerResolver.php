@@ -4,38 +4,53 @@ declare(strict_types=1);
 
 namespace KentarouTakeda\Laravel\OpenApiValidator\SchemaRepository;
 
-use Illuminate\Contracts\Config\Repository;
-use Illuminate\Filesystem\Filesystem;
 use KentarouTakeda\Laravel\OpenApiValidator\Exceptions\LackOfDependenciesException;
 use KentarouTakeda\Laravel\OpenApiValidator\ResolverInterface;
-use L5Swagger\GeneratorFactory;
+use L5Swagger\ConfigFactory;
+use L5Swagger\SecurityDefinitions;
 
 use function KentarouTakeda\Laravel\OpenApiValidator\isl5SwaggerInstalled;
 
 class L5SwaggerResolver implements ResolverInterface
 {
-    private readonly GeneratorFactory $generatorFactory;
+    private readonly ConfigFactory $configFactory;
 
     public function __construct(
-        private readonly Repository $repository,
-        private readonly Filesystem $filesystem,
     ) {
         if (!isl5SwaggerInstalled()) {
-            throw new LackOfDependenciesException('L5Swagger is not installed.', class: GeneratorFactory::class);
+            throw new LackOfDependenciesException('L5Swagger is not installed.', class: ConfigFactory::class);
         }
 
-        $this->generatorFactory = app()->make(GeneratorFactory::class);
+        $this->configFactory = app()->make(ConfigFactory::class);
     }
 
     public function getJson(array $options): string
     {
         $name = $options['documentation'];
-        $path = $this->repository->get('l5-swagger.defaults.paths.docs');
-        $file = $this->repository->get("l5-swagger.documentations.{$name}.paths.docs_json");
+        $config = $this->configFactory->documentationConfig($name);
 
-        $generator = $this->generatorFactory->make($name);
+        $paths = $config['paths'];
+        $scanOptions = $config['scanOptions'] ?? [];
+        $constants = $config['constants'] ?? [];
+        $yamlCopyRequired = $config['generate_yaml_copy'] ?? false;
+
+        $secSchemesConfig = $config['securityDefinitions']['securitySchemes'] ?? [];
+        $secConfig = $config['securityDefinitions']['security'] ?? [];
+
+        $security = new SecurityDefinitions($secSchemesConfig, $secConfig);
+
+        $generator = new L5SwaggerInMemoryGenerator(
+            $paths,
+            $constants,
+            $yamlCopyRequired,
+            $security,
+            $scanOptions,
+            securitySchemesConfig: $secSchemesConfig,
+            securityConfig: $secConfig,
+        );
+
         $generator->generateDocs();
 
-        return $this->filesystem->sharedGet($path.'/'.$file);
+        return $generator->getJson();
     }
 }
